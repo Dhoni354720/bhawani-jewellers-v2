@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables (never commit tokens/secrets)
+.env
+.env.local
+.env.*.local
+
+# Raw client WhatsApp originals (132 MB) — optimized assets live in public/images & public/videos
+assets/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.log
