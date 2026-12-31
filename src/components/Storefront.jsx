@@ -318,119 +318,152 @@ export default function Storefront({
         </div>
       </div>
 
-      {/* SIGNATURE COLLECTION SPLIT (SOLSTICE-INSPIRED) */}
-      {signaturePiece && (
-        <section className="section">
-          <div className="container">
-            <motion.div
-              className="signature-grid"
-              variants={fadeUp}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.25 }}
-            >
-              <div>
-                <h2 className="signature-title gold-text">
-                  THE RAJWADA
-                  <br />
-                  COLLECTION
-                </h2>
-                <div className="signature-glass glass-panel glass-specular">
-                  <p>
-                    Inspired by royal temple filigree and timeless Indian artistry, our signature
-                    collection pairs hand-finished 22K gold textures with luminous heirloom
-                    proportions. Every piece is individually hallmarked and crafted to be cherished
-                    across generations.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn-gold"
-                    onClick={() => setSelectedProduct(signaturePiece)}
-                  >
-                    View Piece <ArrowRight size={15} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="signature-visual">
-                <div className="signature-halo" aria-hidden="true" />
-                <motion.div
-                  className="signature-frame glass-panel"
-                  whileHover={{ y: -8, rotate: -0.6 }}
-                  transition={{ type: 'spring', stiffness: 200, damping: 18 }}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setSelectedProduct(signaturePiece)}
-                >
-                  <img src={resolveImageSrc(signaturePiece.image)} alt={signaturePiece.name} />
-                </motion.div>
-                <div className="signature-float-tag glass-panel">
-                  <div style={{ fontSize: '0.64rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-300)' }}>
-                    {signaturePiece.purity || '22K BIS 916'}
-                  </div>
-                  <div className="display-font" style={{ fontSize: '0.95rem', color: 'var(--gold-100)', marginTop: 2 }}>
-                    {signaturePiece.name}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </section>
-      )}
-
-      {/* FEATURED COLLECTIONS */}
-      <section className="section" id="featured">
+      {/* DARK EDITORIAL BENTO SHOWCASE (ARCHITECTURAL SWISS GRID) */}
+      <section className="section bento-section" id="featured">
         <div className="container">
-          <motion.div variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.2 }}>
-            <h2 className="section-heading gold-text">Featured Collections</h2>
-            <p className="section-sub">
-              Handpicked statement pieces from our showroom—tap any creation to inspect details,
-              weight, purity, and instant WhatsApp enquiry.
-            </p>
-          </motion.div>
+          <motion.div
+            className="bento-shell"
+            initial={{ opacity: 1, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.08 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {/* Row 1: Editorial Portrait Tile + 2x2 Product Quad */}
+            <div className="bento-row">
+              {/* Top-Left: Giant Brand Watermark + Model Editorial */}
+              <div
+                className="bento-tile bento-brand-tile"
+                onClick={() => setVideoOpen(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') setVideoOpen(true);
+                }}
+              >
+                <div className="bento-watermark display-font" aria-hidden="true">
+                  BHAWANI
+                </div>
+                <img
+                  src="./images/editorial-choker-model.jpg"
+                  alt="Bhawani Jewellers Bridal Choker Editorial"
+                  className="bento-model-img"
+                />
+                <div className="bento-model-fade" aria-hidden="true" />
+                <div className="bento-brand-footer">
+                  <span className="bento-bracket">[ Since {STORE_INFO.since} ]</span>
+                  <p className="bento-editorial-note">
+                    Each design reflects the dialogue between heritage karigari
+                    and modern grace—crafted in Thakurli for generations to cherish.
+                  </p>
+                </div>
+              </div>
 
-          <div className="featured-grid">
-            {featuredProducts.map((product, idx) => {
-              const saved = shortlist.includes(product.id);
-              return (
-                <motion.article
-                  key={product.id}
-                  className="product-card glass-panel glass-specular"
-                  initial={{ opacity: 0, y: 28 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.6, delay: (idx % 3) * 0.08 }}
-                  onClick={() => setSelectedProduct(product)}
-                >
-                  <div className="product-card-media">
-                    <img src={resolveImageSrc(product.image)} alt={product.name} loading="lazy" />
-                    <span className="product-badge">{product.purity || product.category}</span>
-                    <button
-                      type="button"
-                      className="product-heart"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleShortlist(product.id);
-                      }}
-                      aria-label={saved ? 'Remove from shortlist' : 'Save to shortlist'}
-                    >
-                      <Heart size={15} fill={saved ? '#e5c176' : 'none'} color={saved ? '#e5c176' : 'currentColor'} />
-                    </button>
-                  </div>
-
-                  <div className="product-card-footer">
-                    <div>
-                      <div className="product-cat">{product.category}</div>
-                      <h3 className="product-name">{product.name}</h3>
-                      <div className="product-price">{formatPrice(product)}</div>
+              {/* Top-Right: 2x2 Crisp Product Grid */}
+              <div className="bento-quad">
+                {featuredProducts.slice(0, 4).map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="bento-mini-card"
+                    onClick={() => setSelectedProduct(item)}
+                  >
+                    <div className="bento-mini-head">
+                      <strong>{item.name.split(' ').slice(0, 2).join(' ')}</strong>
+                      <span>{item.purity || item.category}</span>
                     </div>
-                    <button type="button" className="card-arrow-btn" aria-label={`Inspect ${product.name}`}>
-                      <ChevronRight size={18} />
-                    </button>
+                    <div className="bento-mini-media">
+                      <img src={resolveImageSrc(item.image)} alt={item.name} loading="lazy" />
+                    </div>
+                    <div className="bento-mini-foot">
+                      <span className="bento-dots" aria-hidden="true">
+                        <i className={idx % 3 === 0 ? 'on' : ''} />
+                        <i className={idx % 3 === 1 ? 'on' : ''} />
+                        <i className={idx % 3 === 2 ? 'on' : ''} />
+                      </span>
+                      <span className="bento-mini-arrow">
+                        {formatPrice(item)} <ChevronRight size={12} />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Row 2: Signature Spotlight Price Tile + [ Count ] Editorial Tile */}
+            <div className="bento-row">
+              {/* Bottom-Left: Signature Feature Card (dark obsidian version of spotlight card) */}
+              {(() => {
+                const spot =
+                  products.find((p) => p.id === 'bj-002') ||
+                  featuredProducts[0] ||
+                  products[0];
+                if (!spot) return null;
+                return (
+                  <div
+                    className="bento-tile bento-spot-tile"
+                    onClick={() => setSelectedProduct(spot)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') setSelectedProduct(spot);
+                    }}
+                  >
+                    <div className="bento-spot-inner">
+                      <div className="bento-spot-head">
+                        <h3 className="display-font gold-text">{spot.name}</h3>
+                        <span>{spot.metal || '22K BIS Hallmarked Gold'}</span>
+                      </div>
+                      <div className="bento-spot-media">
+                        <img src={resolveImageSrc(spot.image)} alt={spot.name} />
+                      </div>
+                      <div className="bento-spot-foot">
+                        <div>
+                          <span className="bento-spot-from">Starting From</span>
+                          <strong className="bento-spot-price">{formatPrice(spot)}</strong>
+                        </div>
+                        <span className="bento-spot-btn" aria-hidden="true">
+                          <ArrowRight size={18} style={{ transform: 'rotate(-45deg)' }} />
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </motion.article>
-              );
-            })}
-          </div>
+                );
+              })()}
+
+              {/* Bottom-Right: [ Count ] Heritage & Choker Feature Split */}
+              <div
+                className="bento-tile bento-award-tile"
+                onClick={() => scrollToSection('collections')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') scrollToSection('collections');
+                }}
+              >
+                <div className="bento-award-copy">
+                  <span className="bento-big-bracket">
+                    [ {String(products.length).padStart(2, '0')} ]
+                  </span>
+                  <div className="bento-award-caption">
+                    <h3 className="display-font gold-text">
+                      Curated Showroom
+                      <br />
+                      Editions
+                    </h3>
+                    <span>BIS 916 Gold &amp; 925 Silver</span>
+                  </div>
+                </div>
+                <div className="bento-award-media">
+                  <img
+                    src="./images/choker-droplet-gold.jpg"
+                    alt="Signature Droplet Gold Choker"
+                    loading="lazy"
+                  />
+                  <div className="bento-award-fade" aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+          </motion.div>
         </div>
       </section>
 
