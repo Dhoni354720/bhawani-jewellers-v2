@@ -469,10 +469,13 @@ export default function AdminPanel({
           >
             <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
               <div
-                className="nav-logo-ring"
-                style={{ width: 64, height: 64, margin: '0 auto 1rem' }}
+                style={{ width: 68, height: 68, margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
-                <img src="./images/bhawani-logo.jpg" alt={STORE_INFO.fullName} />
+                <img
+                  src="./images/bhawani-monogram.png"
+                  alt={STORE_INFO.fullName}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
               </div>
               <h1
                 className="display-font gold-text"
@@ -662,9 +665,11 @@ export default function AdminPanel({
       <div className="container">
         <div className="admin-topbar glass-panel glass-specular">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <span className="nav-logo-ring" style={{ width: 42, height: 42 }}>
-              <img src="./images/bhawani-logo.jpg" alt={STORE_INFO.fullName} />
-            </span>
+            <img
+              src="./images/bhawani-monogram.png"
+              alt={STORE_INFO.fullName}
+              style={{ width: 44, height: 44, objectFit: 'contain' }}
+            />
             <div>
               <div className="display-font gold-text" style={{ fontSize: '1.15rem' }}>
                 {STORE_INFO.fullName} · Catalogue Manager

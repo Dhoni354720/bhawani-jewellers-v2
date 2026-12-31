@@ -101,9 +101,11 @@ export default function App() {
             zIndex: 2,
           }}
         >
-          <span className="nav-logo-ring" style={{ width: 64, height: 64, marginBottom: 16 }}>
-            <img src="./images/bhawani-logo.jpg" alt="Bhawani Jewellers" />
-          </span>
+          <img
+            src="./images/bhawani-monogram.png"
+            alt="Bhawani Jewellers"
+            style={{ width: 68, height: 68, objectFit: 'contain', marginBottom: 14 }}
+          />
           <div className="display-font gold-text" style={{ fontSize: '1.4rem', letterSpacing: '0.2em' }}>
             BHAWANI
           </div>
