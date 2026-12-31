@@ -1,10 +1,16 @@
 const CACHE_KEY = 'bhawani_products_cache_v1';
-const GH_CFG_KEY = 'bhawani_github_cfg_v1';
-const GH_TOKEN_KEY = 'bhawani_github_token_v1';
+const DIRTY_KEY = 'bhawani_local_dirty_v1';
+const SESSION_KEY = 'bhawani_portal_session_v1';
 
 export function resolveImageSrc(src) {
   if (!src) return './images/necklace-temple-gold.jpg';
-  if (src.startsWith('data:') || src.startsWith('http://') || src.startsWith('https://') || src.startsWith('./') || src.startsWith('/')) {
+  if (
+    src.startsWith('data:') ||
+    src.startsWith('http://') ||
+    src.startsWith('https://') ||
+    src.startsWith('./') ||
+    src.startsWith('/')
+  ) {
     return src;
   }
   return `./${src}`;
@@ -21,17 +27,19 @@ export function loadCachedProducts() {
   }
 }
 
-export function saveCachedProducts(products) {
+export function saveCachedProducts(products, markDirty = false) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(products));
+    if (markDirty) localStorage.setItem(DIRTY_KEY, '1');
   } catch {
-    // Ignore storage quota errors if large data URLs are used in demo mode
+    // Ignore storage quota errors
   }
 }
 
 export function clearCachedProducts() {
   try {
     localStorage.removeItem(CACHE_KEY);
+    localStorage.removeItem(DIRTY_KEY);
   } catch {
     // no-op
   }
@@ -44,54 +52,49 @@ export async function loadProductsCatalog() {
     if (res.ok) {
       const live = await res.json();
       if (Array.isArray(live) && live.length > 0) {
-        // Prefer local preview cache if owner made local edits explicitly tagged via cache
-        if (cached && localStorage.getItem('bhawani_demo_dirty') === '1') {
-          return { products: cached, source: 'local-preview' };
+        if (cached && localStorage.getItem(DIRTY_KEY) === '1') {
+          return { products: cached, source: 'local' };
         }
-        return { products: live, source: 'products.json' };
+        return { products: live, source: 'live' };
       }
     }
   } catch {
-    // Fallback to cache
+    // Fallback to cached catalogue
   }
-  return { products: cached || [], source: cached ? 'local-preview' : 'empty' };
+  return { products: cached || [], source: cached ? 'local' : 'empty' };
 }
 
-export function loadSavedGitHubConfig(defaults) {
+export function saveLocalSession(username, remember) {
+  const payload = { username, exp: Date.now() + (remember ? 7 * 86400_000 : 8 * 3600_000) };
   try {
-    const raw = localStorage.getItem(GH_CFG_KEY);
-    const saved = raw ? JSON.parse(raw) : {};
-    return { ...defaults, ...saved };
-  } catch {
-    return { ...defaults };
-  }
-}
-
-export function saveGitHubConfig(cfg) {
-  try {
-    const { token: _omit, ...rest } = cfg;
-    localStorage.setItem(GH_CFG_KEY, JSON.stringify(rest));
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+    (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(payload));
   } catch {
     // no-op
   }
 }
 
-export function loadSavedToken() {
-  return sessionStorage.getItem(GH_TOKEN_KEY) || localStorage.getItem(GH_TOKEN_KEY) || '';
-}
-
-export function saveToken(token, remember) {
-  sessionStorage.removeItem(GH_TOKEN_KEY);
-  localStorage.removeItem(GH_TOKEN_KEY);
-  if (!token) return;
-  if (remember) {
-    localStorage.setItem(GH_TOKEN_KEY, token);
-  } else {
-    sessionStorage.setItem(GH_TOKEN_KEY, token);
+export function loadLocalSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed.exp || Date.now() > parsed.exp) {
+      clearLocalSession();
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
   }
 }
 
-export function clearToken() {
-  sessionStorage.removeItem(GH_TOKEN_KEY);
-  localStorage.removeItem(GH_TOKEN_KEY);
+export function clearLocalSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // no-op
+  }
 }

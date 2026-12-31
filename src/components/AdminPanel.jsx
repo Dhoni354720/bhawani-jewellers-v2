@@ -1,45 +1,35 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
-  CloudUpload,
   CheckCircle2,
   Download,
-  ExternalLink,
-  Github,
-  KeyRound,
+  Eye,
+  EyeOff,
+  Lock,
   LogOut,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Search,
+  ShieldCheck,
   Star,
   Trash2,
   Upload,
+  User,
   X,
   AlertTriangle,
-  Info,
-  Sparkles,
-  RotateCcw,
+  CloudUpload,
 } from 'lucide-react';
-import { CATEGORIES, DEFAULT_GITHUB_CONFIG, STORE_INFO, formatPrice } from '../config/store.js';
-import {
-  compressImageFile,
-  deleteImageFromGitHub,
-  fetchProductsFromGitHub,
-  saveProductsToGitHub,
-  slugifyFilename,
-  uploadImageToGitHub,
-  verifyGitHubConnection,
-} from '../lib/github.js';
+import { CATEGORIES, STORE_INFO, formatPrice } from '../config/store.js';
+import { compressImageFile, sha256Hex } from '../lib/imageUtils.js';
 import {
   clearCachedProducts,
-  clearToken,
-  loadSavedGitHubConfig,
-  loadSavedToken,
+  clearLocalSession,
+  loadLocalSession,
   resolveImageSrc,
   saveCachedProducts,
-  saveGitHubConfig,
-  saveToken,
+  saveLocalSession,
 } from '../lib/productsStore.js';
 
 const EMPTY_FORM = {
@@ -58,8 +48,15 @@ const EMPTY_FORM = {
   inStock: true,
 };
 
-const DEMO_PASSCODE = import.meta.env.VITE_ADMIN_PASSCODE || 'bhawani2012';
 const FORM_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'All').map((c) => c.id);
+
+// Local dev fallback hash (overridden completely when /api/login is configured on server)
+const LOCAL_USER = (import.meta.env.VITE_ADMIN_USER || 'admin').toLowerCase();
+const LOCAL_HASH =
+  import.meta.env.VITE_ADMIN_HASH ||
+  'bj_portal_2012_v2:2c57cd879365c4b34d47f4fd694dc108dda90c02f0d4a95e5d15f0347fd65860';
+const MAX_LOCAL_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 60 * 1000;
 
 export default function AdminPanel({
   products,
@@ -67,120 +64,174 @@ export default function AdminPanel({
   onBackToSite,
   onToast,
 }) {
-  const initialCfg = useMemo(() => loadSavedGitHubConfig(DEFAULT_GITHUB_CONFIG), []);
-  const [authMode, setAuthMode] = useState(null); // null | 'github' | 'demo'
-  const [loginTab, setLoginTab] = useState('github'); // 'github' | 'demo'
-  const [repoSlug, setRepoSlug] = useState(
-    initialCfg.owner && initialCfg.repo ? `${initialCfg.owner}/${initialCfg.repo}` : ''
-  );
-  const [branch, setBranch] = useState(initialCfg.branch || 'main');
-  const [repoLayout, setRepoLayout] = useState(
-    initialCfg.productsPath === 'products.json' ? 'root' : 'vite'
-  );
-  const [tokenInput, setTokenInput] = useState(loadSavedToken());
-  const [rememberToken, setRememberToken] = useState(true);
-  const [demoPass, setDemoPass] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [session, setSession] = useState(null); // { username, mode: 'server' | 'local', liveStorage: bool }
+
+  // Login form state
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [ghUser, setGhUser] = useState(null);
-  const [activeCfg, setActiveCfg] = useState(null);
+  const [failedCount, setFailedCount] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [cooldownSec, setCooldownSec] = useState(0);
 
   // Dashboard state
   const [form, setForm] = useState(EMPTY_FORM);
-  const [pendingImage, setPendingImage] = useState(null); // { dataUrl, base64, originalName }
+  const [pendingImage, setPendingImage] = useState(null);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
-  const [lastCommit, setLastCommit] = useState(null);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleteImageToo, setDeleteImageToo] = useState(true);
-  const [showGuide, setShowGuide] = useState(false);
-
   const fileInputRef = useRef(null);
 
-  const buildCfg = (owner, repo, br, token, layout) => ({
-    owner: owner.trim(),
-    repo: repo.trim(),
-    branch: br.trim() || 'main',
-    token: token.trim(),
-    productsPath: layout === 'root' ? 'products.json' : 'public/products.json',
-    imagesDir: layout === 'root' ? 'images' : 'public/images',
-    publicImagePrefix: 'images',
-  });
+  // Check existing session on mount (server HttpOnly cookie first, then local session)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/session', { credentials: 'same-origin' });
+        if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+          const data = await res.json();
+          if (active && data.authenticated) {
+            setSession({
+              username: data.username,
+              mode: 'server',
+              liveStorage: Boolean(data.liveStorage),
+            });
+            setCheckingSession(false);
+            return;
+          }
+        }
+      } catch {
+        // Offline / static preview without /api/*
+      }
+      const local = loadLocalSession();
+      if (active && local) {
+        setSession({ username: local.username, mode: 'local', liveStorage: false });
+      }
+      if (active) setCheckingSession(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const handleGitHubLogin = async (e) => {
+  // Countdown timer for brute-force lockout
+  useEffect(() => {
+    if (!lockedUntil || Date.now() >= lockedUntil) {
+      setCooldownSec(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setCooldownSec(left);
+      if (left === 0) {
+        setLockedUntil(0);
+        setFailedCount(0);
+        setAuthError('');
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError('');
-    const parts = repoSlug.trim().split('/').filter(Boolean);
-    if (parts.length !== 2) {
-      setAuthError('Enter repository as owner/repo (for example: bhawanijewellers/website).');
-      return;
-    }
-    if (!tokenInput.trim()) {
-      setAuthError('Please paste a GitHub Personal Access Token with Contents write permission.');
+
+    if (lockedUntil && Date.now() < lockedUntil) {
+      setAuthError(`Too many failed attempts. Please wait ${cooldownSec}s.`);
       return;
     }
 
-    const cfg = buildCfg(parts[0], parts[1], branch, tokenInput, repoLayout);
+    const cleanUser = username.trim();
+    if (!cleanUser || !password) {
+      setAuthError('Please enter both username and password.');
+      return;
+    }
+
     setAuthBusy(true);
     try {
-      const info = await verifyGitHubConnection(cfg);
-      const { products: ghProducts } = await fetchProductsFromGitHub(cfg);
-      saveGitHubConfig(cfg);
-      saveToken(cfg.token, rememberToken);
-      setActiveCfg(cfg);
-      setGhUser(info);
-      setAuthMode('github');
-      if (ghProducts.length > 0) {
-        onProductsChange(ghProducts);
-        saveCachedProducts(ghProducts);
+      // Try secure server-side authentication first (HttpOnly signed cookie)
+      let handledByServer = false;
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ username: cleanUser, password, remember }),
+        });
+        const isJson = (res.headers.get('content-type') || '').includes('application/json');
+        if (isJson) {
+          const data = await res.json();
+          if (res.ok && data.authenticated) {
+            setSession({ username: data.username, mode: 'server', liveStorage: true });
+            setPassword('');
+            setFailedCount(0);
+            onToast(`Welcome back, ${data.username}.`, 'success');
+            return;
+          }
+          if (data.code !== 'AUTH_NOT_CONFIGURED' && res.status !== 404) {
+            handledByServer = true;
+            setAuthError(data.error || 'Invalid username or password.');
+            if (res.status === 429 && data.retryAfterSec) {
+              setLockedUntil(Date.now() + data.retryAfterSec * 1000);
+            }
+          }
+        }
+      } catch {
+        // Server API unavailable in static local dev — fall through to local hash check
       }
-      localStorage.removeItem('bhawani_demo_dirty');
-      onToast(`Connected to ${info.repoFullName} as @${info.login}`, 'success');
-    } catch (err) {
-      setAuthError(err.message || 'Could not connect to GitHub.');
+
+      if (handledByServer) return;
+
+      // Salted SHA-256 verification for local preview environment
+      const [salt, expectedHex] = LOCAL_HASH.split(':');
+      const computedHex = await sha256Hex(`${salt}:${password}`);
+      if (cleanUser.toLowerCase() === LOCAL_USER && computedHex === expectedHex) {
+        saveLocalSession(cleanUser, remember);
+        setSession({ username: cleanUser, mode: 'local', liveStorage: false });
+        setPassword('');
+        setFailedCount(0);
+        onToast(`Signed in as ${cleanUser}.`, 'success');
+      } else {
+        const nextCount = failedCount + 1;
+        setFailedCount(nextCount);
+        if (nextCount >= MAX_LOCAL_ATTEMPTS) {
+          setLockedUntil(Date.now() + LOCK_DURATION_MS);
+          setAuthError('Too many failed attempts. Portal locked for 60 seconds.');
+        } else {
+          const rem = MAX_LOCAL_ATTEMPTS - nextCount;
+          setAuthError(
+            `Invalid username or password. ${rem} attempt${rem === 1 ? '' : 's'} remaining.`
+          );
+        }
+      }
     } finally {
       setAuthBusy(false);
     }
   };
 
-  const handleDemoLogin = (e) => {
-    e.preventDefault();
-    setAuthError('');
-    if (demoPass.trim() !== DEMO_PASSCODE) {
-      setAuthError('Incorrect preview passcode. Default demo passcode is bhawani2012.');
-      return;
+  const handleSignOut = async () => {
+    try {
+      if (session?.mode === 'server') {
+        await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+      }
+    } catch {
+      // ignore
     }
-    setAuthMode('demo');
-    onToast('Signed into Local Preview Mode — edits preview live right away!', 'success');
-  };
-
-  const handleSignOut = () => {
-    if (authMode === 'github') clearToken();
-    setAuthMode(null);
-    setActiveCfg(null);
-    setGhUser(null);
+    clearLocalSession();
+    setSession(null);
     setForm(EMPTY_FORM);
     setPendingImage(null);
-    onToast('Signed out of Admin Panel.', 'info');
-  };
-
-  const handleSyncFromGitHub = async () => {
-    if (authMode !== 'github' || !activeCfg) return;
-    setSaving(true);
-    setStatusMessage('Fetching latest products.json from GitHub...');
-    try {
-      const { products: ghProducts } = await fetchProductsFromGitHub(activeCfg);
-      onProductsChange(ghProducts);
-      saveCachedProducts(ghProducts);
-      onToast(`Synced ${ghProducts.length} products from GitHub.`, 'success');
-    } catch (err) {
-      onToast(err.message, 'warn');
-    } finally {
-      setSaving(false);
-      setStatusMessage('');
-    }
+    setUsername('');
+    setPassword('');
+    onToast('Signed out safely.', 'info');
   };
 
   const handleImagePick = async (file) => {
@@ -212,26 +263,7 @@ export default function AdminPanel({
         form.priceLabel.trim() ||
         (numericPrice > 0 ? `₹${numericPrice.toLocaleString('en-IN')}` : 'Price on Request');
 
-      let finalImagePath = form.image;
-
-      // Upload image first if a new file was picked
-      if (pendingImage) {
-        if (authMode === 'github' && activeCfg) {
-          const fname = slugifyFilename(form.name);
-          setStatusMessage(`Uploading ${fname} to GitHub...`);
-          await uploadImageToGitHub({
-            cfg: activeCfg,
-            fileName: fname,
-            base64Content: pendingImage.base64,
-            commitMessage: `Add product image: ${form.name}`,
-          });
-          finalImagePath = `${activeCfg.publicImagePrefix}/${fname}`;
-        } else {
-          finalImagePath = pendingImage.dataUrl;
-        }
-      }
-
-      const nextRecord = {
+      const record = {
         id: isEdit ? form.id : `bj-${Date.now().toString(36)}`,
         name: form.name.trim(),
         category: form.category,
@@ -240,7 +272,7 @@ export default function AdminPanel({
         weight: form.weight.trim() || 'Custom Weight',
         price: Number.isFinite(numericPrice) ? numericPrice : 0,
         priceLabel: computedLabel,
-        image: finalImagePath,
+        image: form.image,
         featured: Boolean(form.featured),
         signature: Boolean(form.signature),
         inStock: Boolean(form.inStock),
@@ -249,33 +281,40 @@ export default function AdminPanel({
           `Handcrafted ${form.category.toLowerCase()} ornament from ${STORE_INFO.fullName}, Thakurli.`,
         tags: [form.category, form.purity || 'BIS 916'].filter(Boolean),
         createdAt: isEdit
-          ? products.find((p) => p.id === form.id)?.createdAt || new Date().toISOString().slice(0, 10)
+          ? products.find((p) => p.id === form.id)?.createdAt ||
+            new Date().toISOString().slice(0, 10)
           : new Date().toISOString().slice(0, 10),
       };
 
-      const nextList = isEdit
-        ? products.map((p) => (p.id === form.id ? nextRecord : p))
-        : [nextRecord, ...products];
-
-      if (authMode === 'github' && activeCfg) {
-        setStatusMessage(`Committing ${activeCfg.productsPath} to GitHub...`);
-        const res = await saveProductsToGitHub({
-          cfg: activeCfg,
-          products: nextList,
-          commitMessage: `${isEdit ? 'Update' : 'Add'} product: ${nextRecord.name}`,
+      if (session?.mode === 'server' && session.liveStorage) {
+        setStatusMessage(isEdit ? 'Updating catalogue...' : 'Uploading ornament...');
+        const res = await fetch('/api/products', {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            product: record,
+            imageBase64: pendingImage ? pendingImage.base64 : null,
+          }),
         });
-        setLastCommit({ url: res.commitUrl, sha: res.commitSha, msg: nextRecord.name });
-        onToast(`Saved "${nextRecord.name}" to GitHub (${res.commitSha})!`, 'success');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not save product.');
+        onProductsChange(data.products);
+        saveCachedProducts(data.products, false);
+        onToast(`${isEdit ? 'Updated' : 'Published'} "${record.name}"!`, 'success');
       } else {
-        localStorage.setItem('bhawani_demo_dirty', '1');
-        onToast(
-          `${isEdit ? 'Updated' : 'Added'} "${nextRecord.name}" in local preview!`,
-          'success'
-        );
+        const finalRecord = {
+          ...record,
+          image: pendingImage ? pendingImage.dataUrl : record.image,
+        };
+        const nextList = isEdit
+          ? products.map((p) => (p.id === finalRecord.id ? finalRecord : p))
+          : [finalRecord, ...products];
+        onProductsChange(nextList);
+        saveCachedProducts(nextList, true);
+        onToast(`${isEdit ? 'Updated' : 'Added'} "${finalRecord.name}"!`, 'success');
       }
 
-      onProductsChange(nextList);
-      saveCachedProducts(nextList);
       setForm(EMPTY_FORM);
       setPendingImage(null);
     } catch (err) {
@@ -290,40 +329,25 @@ export default function AdminPanel({
     if (!deleteTarget) return;
     setSaving(true);
     try {
-      const nextList = products.filter((p) => p.id !== deleteTarget.id);
-
-      if (authMode === 'github' && activeCfg) {
-        setStatusMessage('Updating products.json on GitHub...');
-        const res = await saveProductsToGitHub({
-          cfg: activeCfg,
-          products: nextList,
-          commitMessage: `Delete product: ${deleteTarget.name}`,
+      if (session?.mode === 'server' && session.liveStorage) {
+        setStatusMessage('Removing ornament...');
+        const res = await fetch('/api/products', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ id: deleteTarget.id }),
         });
-
-        // Also delete orphaned image on GitHub if requested and not shared by another item
-        const stillUsed = nextList.some((p) => p.image === deleteTarget.image);
-        if (deleteImageToo && !stillUsed && deleteTarget.image && !deleteTarget.image.startsWith('data:')) {
-          setStatusMessage('Deleting unused image from GitHub...');
-          try {
-            await deleteImageFromGitHub({
-              cfg: activeCfg,
-              imageRelPath: deleteTarget.image,
-              commitMessage: `Remove image for deleted product: ${deleteTarget.name}`,
-            });
-          } catch {
-            // Non-fatal if image file was missing
-          }
-        }
-        setLastCommit({ url: res.commitUrl, sha: res.commitSha, msg: `Deleted ${deleteTarget.name}` });
-        onToast(`Deleted "${deleteTarget.name}" from GitHub.`, 'success');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not delete product.');
+        onProductsChange(data.products);
+        saveCachedProducts(data.products, false);
       } else {
-        localStorage.setItem('bhawani_demo_dirty', '1');
-        onToast(`Deleted "${deleteTarget.name}" from local preview.`, 'success');
+        const nextList = products.filter((p) => p.id !== deleteTarget.id);
+        onProductsChange(nextList);
+        saveCachedProducts(nextList, true);
       }
-
-      onProductsChange(nextList);
-      saveCachedProducts(nextList);
       if (form.id === deleteTarget.id) setForm(EMPTY_FORM);
+      onToast(`Removed "${deleteTarget.name}" from catalogue.`, 'success');
     } catch (err) {
       onToast(err.message || 'Delete failed.', 'warn');
     } finally {
@@ -334,24 +358,26 @@ export default function AdminPanel({
   };
 
   const handleToggleFeatured = async (item) => {
-    const nextList = products.map((p) =>
-      p.id === item.id ? { ...p, featured: !p.featured } : p
-    );
+    const updated = { ...item, featured: !item.featured };
     setSaving(true);
     try {
-      if (authMode === 'github' && activeCfg) {
-        setStatusMessage(`Updating featured status for ${item.name}...`);
-        const res = await saveProductsToGitHub({
-          cfg: activeCfg,
-          products: nextList,
-          commitMessage: `${item.featured ? 'Unfeature' : 'Feature'} product: ${item.name}`,
+      if (session?.mode === 'server' && session.liveStorage) {
+        setStatusMessage('Updating featured status...');
+        const res = await fetch('/api/products', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ product: updated }),
         });
-        setLastCommit({ url: res.commitUrl, sha: res.commitSha, msg: item.name });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not update item.');
+        onProductsChange(data.products);
+        saveCachedProducts(data.products, false);
       } else {
-        localStorage.setItem('bhawani_demo_dirty', '1');
+        const nextList = products.map((p) => (p.id === item.id ? updated : p));
+        onProductsChange(nextList);
+        saveCachedProducts(nextList, true);
       }
-      onProductsChange(nextList);
-      saveCachedProducts(nextList);
       onToast(
         `"${item.name}" ${item.featured ? 'removed from' : 'added to'} Featured.`,
         'success'
@@ -374,19 +400,18 @@ export default function AdminPanel({
     a.download = 'products.json';
     a.click();
     URL.revokeObjectURL(url);
-    onToast('Downloaded products.json!', 'success');
+    onToast('Catalogue exported successfully.', 'success');
   };
 
-  const handleResetDemo = async () => {
+  const handleResetLocal = async () => {
     clearCachedProducts();
-    localStorage.removeItem('bhawani_demo_dirty');
     try {
       const res = await fetch(`./products.json?v=${Date.now()}`, { cache: 'no-store' });
       const fresh = await res.json();
       if (Array.isArray(fresh)) onProductsChange(fresh);
-      onToast('Restored catalog from bundled products.json.', 'info');
+      onToast('Catalogue restored to latest saved version.', 'info');
     } catch {
-      onToast('Could not reload products.json.', 'warn');
+      onToast('Could not reload catalogue.', 'warn');
     }
   };
 
@@ -403,11 +428,29 @@ export default function AdminPanel({
     });
   }, [products, catFilter, search]);
 
-  // LOGIN SCREEN
-  if (!authMode) {
+  if (checkingSession) {
     return (
       <div className="admin-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="container" style={{ maxWidth: 540 }}>
+        <div style={{ textAlign: 'center', color: 'var(--gold-200)' }}>
+          <RefreshCw size={22} className="spin" />
+        </div>
+      </div>
+    );
+  }
+
+  // PROFESSIONAL OWNER LOGIN PORTAL
+  if (!session) {
+    return (
+      <div
+        className="admin-shell"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '2rem 1rem',
+        }}
+      >
+        <div style={{ width: 'min(440px, 100%)' }}>
           <button
             type="button"
             className="btn-glass"
@@ -419,105 +462,52 @@ export default function AdminPanel({
 
           <motion.div
             className="glass-panel glass-specular"
-            style={{ borderRadius: 28, padding: '2.3rem 2.1rem' }}
+            style={{ borderRadius: 28, padding: '2.6rem 2.2rem' }}
             initial={{ opacity: 1, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', marginBottom: '1.4rem' }}>
-              <span className="nav-logo-ring" style={{ width: 46, height: 46 }}>
-                <img src="./images/bhawani-logo.jpg" alt="Bhawani Jewellers" />
-              </span>
-              <div>
-                <h1 className="display-font gold-text" style={{ margin: 0, fontSize: '1.5rem' }}>
-                  Owner Admin Panel
-                </h1>
-                <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  {STORE_INFO.fullName} · Manage products.json &amp; images/
-                </p>
+            <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+              <div
+                className="nav-logo-ring"
+                style={{ width: 64, height: 64, margin: '0 auto 1rem' }}
+              >
+                <img src="./images/bhawani-logo.jpg" alt={STORE_INFO.fullName} />
               </div>
-            </div>
-
-            {/* Mode Switch Tabs */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '0.45rem',
-                padding: 4,
-                borderRadius: 999,
-                background: 'rgba(255,248,232,0.04)',
-                border: '1px solid rgba(232,206,152,0.18)',
-                marginBottom: '1.5rem',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginTab('github');
-                  setAuthError('');
-                }}
+              <h1
+                className="display-font gold-text"
+                style={{ margin: 0, fontSize: '1.65rem', letterSpacing: '0.09em' }}
+              >
+                Owner Portal
+              </h1>
+              <p
                 style={{
-                  border: 'none',
-                  borderRadius: 999,
-                  padding: '0.6rem 0.9rem',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  background:
-                    loginTab === 'github'
-                      ? 'linear-gradient(110deg, #f3e0b3, #c9a15a)'
-                      : 'transparent',
-                  color: loginTab === 'github' ? '#161108' : 'var(--text-secondary)',
+                  margin: '0.45rem 0 0',
+                  fontSize: '0.78rem',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
                 }}
               >
-                <Github size={14} /> GitHub Live Sync
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginTab('demo');
-                  setAuthError('');
-                }}
-                style={{
-                  border: 'none',
-                  borderRadius: 999,
-                  padding: '0.6rem 0.9rem',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  background:
-                    loginTab === 'demo'
-                      ? 'linear-gradient(110deg, #f3e0b3, #c9a15a)'
-                      : 'transparent',
-                  color: loginTab === 'demo' ? '#161108' : 'var(--text-secondary)',
-                }}
-              >
-                <Sparkles size={14} /> Local Preview
-              </button>
+                {STORE_INFO.fullName} · Authorized Access
+              </p>
             </div>
 
             {authError && (
               <div
+                role="alert"
                 style={{
                   display: 'flex',
-                  gap: 8,
+                  gap: 9,
                   alignItems: 'flex-start',
-                  padding: '0.75rem 1rem',
+                  padding: '0.78rem 1rem',
                   borderRadius: 14,
                   background: 'rgba(220, 88, 72, 0.14)',
-                  border: '1px solid rgba(235, 118, 98, 0.4)',
+                  border: '1px solid rgba(235, 118, 98, 0.42)',
                   color: '#ffd2c9',
                   fontSize: '0.82rem',
-                  marginBottom: '1.1rem',
+                  marginBottom: '1.25rem',
+                  lineHeight: 1.45,
                 }}
               >
                 <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -525,216 +515,209 @@ export default function AdminPanel({
               </div>
             )}
 
-            {loginTab === 'github' ? (
-              <form onSubmit={handleGitHubLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-                <div>
-                  <label style={labelStyle}>GitHub Repository (owner/repo)</label>
+            <form
+              onSubmit={handleLogin}
+              style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}
+              autoComplete="on"
+            >
+              <div>
+                <label htmlFor="portal-user" style={labelStyle}>
+                  Username
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <User
+                    size={16}
+                    color="#d5b473"
+                    style={{
+                      position: 'absolute',
+                      left: 16,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      pointerEvents: 'none',
+                    }}
+                  />
                   <input
+                    id="portal-user"
                     type="text"
                     className="glass-input"
-                    placeholder="e.g. bhawanijewellers/website"
-                    value={repoSlug}
-                    onChange={(e) => setRepoSlug(e.target.value)}
+                    style={{ paddingLeft: '2.7rem' }}
+                    placeholder="Enter your username"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    disabled={authBusy || cooldownSec > 0}
                     required
                   />
                 </div>
+              </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '0.75rem' }}>
-                  <div>
-                    <label style={labelStyle}>Branch</label>
-                    <input
-                      type="text"
-                      className="glass-input"
-                      placeholder="main"
-                      value={branch}
-                      onChange={(e) => setBranch(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Repository Structure</label>
-                    <select
-                      className="glass-select"
-                      value={repoLayout}
-                      onChange={(e) => setRepoLayout(e.target.value)}
-                    >
-                      <option value="vite">Vite (public/products.json)</option>
-                      <option value="root">Static Root (products.json)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>GitHub Personal Access Token</label>
+              <div>
+                <label htmlFor="portal-pass" style={labelStyle}>
+                  Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Lock
+                    size={16}
+                    color="#d5b473"
+                    style={{
+                      position: 'absolute',
+                      left: 16,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      pointerEvents: 'none',
+                    }}
+                  />
                   <input
-                    type="password"
+                    id="portal-pass"
+                    type={showPassword ? 'text' : 'password'}
                     className="glass-input"
-                    placeholder="github_pat_... or ghp_..."
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value)}
+                    style={{ paddingLeft: '2.7rem', paddingRight: '2.8rem' }}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={authBusy || cooldownSec > 0}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: 12,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      padding: 4,
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
+              </div>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingInline: 4 }}>
+                <label style={checkStyle}>
                   <input
                     type="checkbox"
-                    checked={rememberToken}
-                    onChange={(e) => setRememberToken(e.target.checked)}
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
                     style={{ accentColor: '#d5b473' }}
                   />
-                  Remember token on this browser only
+                  Keep me signed in
                 </label>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  Encrypted session
+                </span>
+              </div>
 
-                <button type="submit" className="btn-gold" disabled={authBusy} style={{ marginTop: 4 }}>
-                  <KeyRound size={15} /> {authBusy ? 'Verifying with GitHub...' : 'Connect & Open Admin'}
-                </button>
+              <button
+                type="submit"
+                className="btn-gold"
+                disabled={authBusy || cooldownSec > 0}
+                style={{ width: '100%', padding: '0.92rem 1.5rem', marginTop: '0.35rem' }}
+              >
+                <ShieldCheck size={16} />
+                {cooldownSec > 0
+                  ? `Locked (${cooldownSec}s)`
+                  : authBusy
+                  ? 'Signing In...'
+                  : 'Sign In'}
+              </button>
+            </form>
 
-                <button
-                  type="button"
-                  onClick={() => setShowGuide((v) => !v)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--gold-200)',
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 5,
-                    marginTop: 4,
-                  }}
-                >
-                  <Info size={13} /> How to create a free GitHub token in 60 seconds
-                </button>
-
-                <AnimatePresence>
-                  {showGuide && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      style={{ overflow: 'hidden' }}
-                    >
-                      <div
-                        style={{
-                          padding: '0.9rem 1rem',
-                          borderRadius: 14,
-                          background: 'rgba(255,248,232,0.04)',
-                          border: '1px solid rgba(232,206,152,0.2)',
-                          fontSize: '0.78rem',
-                          color: 'var(--text-secondary)',
-                          lineHeight: 1.65,
-                        }}
-                      >
-                        1. Go to GitHub → Settings → Developer Settings → Fine-grained tokens.<br />
-                        2. Select only your Bhawani website repository.<br />
-                        3. Under Repository permissions, set <strong>Contents: Read and write</strong>.<br />
-                        4. Paste the generated token above. Every upload/delete commits directly to your repo’s <code>images/</code> folder and <code>products.json</code>.
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </form>
-            ) : (
-              <form onSubmit={handleDemoLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-                <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                  Test uploading, editing, and deleting ornaments right now with instant storefront preview. Export the updated <code>products.json</code> anytime or switch to GitHub Live Sync when ready.
-                </p>
-                <div>
-                  <label style={labelStyle}>Preview Passcode</label>
-                  <input
-                    type="password"
-                    className="glass-input"
-                    placeholder="Default: bhawani2012"
-                    value={demoPass}
-                    onChange={(e) => setDemoPass(e.target.value)}
-                    required
-                  />
-                </div>
-                <button type="submit" className="btn-gold">
-                  <Sparkles size={15} /> Enter Preview Dashboard
-                </button>
-              </form>
-            )}
+            <div
+              style={{
+                marginTop: '1.75rem',
+                paddingTop: '1.1rem',
+                borderTop: '1px solid rgba(232,206,152,0.14)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                fontSize: '0.74rem',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <CheckCircle2 size={13} color="#d5b473" />
+              <span>Protected Portal · {STORE_INFO.fullName}</span>
+            </div>
           </motion.div>
         </div>
       </div>
     );
   }
 
-  // AUTHENTICATED DASHBOARD
+  // AUTHENTICATED CATALOGUE MANAGER
   const featuredCount = products.filter((p) => p.featured).length;
   const categoriesCount = new Set(products.map((p) => p.category)).size;
 
   return (
     <div className="admin-shell">
       <div className="container">
-        {/* Top Bar */}
         <div className="admin-topbar glass-panel glass-specular">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
             <span className="nav-logo-ring" style={{ width: 42, height: 42 }}>
-              <img src="./images/bhawani-logo.jpg" alt="Bhawani Jewellers" />
+              <img src="./images/bhawani-logo.jpg" alt={STORE_INFO.fullName} />
             </span>
             <div>
               <div className="display-font gold-text" style={{ fontSize: '1.15rem' }}>
-                {STORE_INFO.fullName} Admin
+                {STORE_INFO.fullName} · Catalogue Manager
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
-                {authMode === 'github' && ghUser ? (
-                  <span className="pill-tag success">
-                    <Github size={11} /> {ghUser.repoFullName} · {activeCfg.branch}
-                  </span>
-                ) : (
-                  <span className="pill-tag warn">
-                    <Sparkles size={11} /> Local Preview Mode
-                  </span>
-                )}
-                {lastCommit && lastCommit.url && (
-                  <a
-                    href={lastCommit.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="pill-tag"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    Last commit {lastCommit.sha} <ExternalLink size={10} />
-                  </a>
-                )}
+                <span className="pill-tag success">
+                  <ShieldCheck size={11} /> Signed in as {session.username}
+                </span>
+                <span className={`pill-tag ${session.liveStorage ? 'success' : 'warn'}`}>
+                  {session.liveStorage ? 'Live Storefront Connected' : 'Local Session Mode'}
+                </span>
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
-            <button type="button" className="btn-glass" style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }} onClick={onBackToSite}>
-              <ArrowLeft size={13} /> View Site
+            <button
+              type="button"
+              className="btn-glass"
+              style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }}
+              onClick={onBackToSite}
+            >
+              <ArrowLeft size={13} /> View Storefront
             </button>
-            {authMode === 'github' && (
+            <button
+              type="button"
+              className="btn-glass"
+              style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }}
+              onClick={handleExportJson}
+            >
+              <Download size={13} /> Export Catalogue
+            </button>
+            {!session.liveStorage && (
               <button
                 type="button"
                 className="btn-glass"
                 style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }}
-                onClick={handleSyncFromGitHub}
-                disabled={saving}
+                onClick={handleResetLocal}
               >
-                <RefreshCw size={13} /> Pull Sync
+                <RotateCcw size={13} /> Restore Defaults
               </button>
             )}
-            <button type="button" className="btn-glass" style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }} onClick={handleExportJson}>
-              <Download size={13} /> Export JSON
-            </button>
-            {authMode === 'demo' && (
-              <button type="button" className="btn-glass" style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }} onClick={handleResetDemo}>
-                <RotateCcw size={13} /> Reset
-              </button>
-            )}
-            <button type="button" className="btn-glass" style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }} onClick={handleSignOut}>
+            <button
+              type="button"
+              className="btn-glass"
+              style={{ padding: '0.55rem 1rem', fontSize: '0.72rem' }}
+              onClick={handleSignOut}
+            >
               <LogOut size={13} /> Sign Out
             </button>
           </div>
         </div>
 
-        {/* Status Bar while committing */}
         {saving && statusMessage && (
           <div
             className="glass-panel"
@@ -753,14 +736,13 @@ export default function AdminPanel({
           </div>
         )}
 
-        {/* KPI Row */}
         <div className="admin-stats">
           <div className="admin-stat-card glass-panel">
             <span>Total Ornaments</span>
             <strong>{products.length}</strong>
           </div>
           <div className="admin-stat-card glass-panel">
-            <span>Featured Items</span>
+            <span>Featured Pieces</span>
             <strong>{featuredCount}</strong>
           </div>
           <div className="admin-stat-card glass-panel">
@@ -768,20 +750,18 @@ export default function AdminPanel({
             <strong>{categoriesCount}</strong>
           </div>
           <div className="admin-stat-card glass-panel">
-            <span>Storage Target</span>
-            <strong style={{ fontSize: '1.05rem', marginTop: 10 }}>
-              {authMode === 'github' ? activeCfg.productsPath : 'Browser Preview'}
+            <span>Portal Status</span>
+            <strong style={{ fontSize: '1.1rem', marginTop: 10 }}>
+              {session.liveStorage ? 'Live & Secure' : 'Secure Sandbox'}
             </strong>
           </div>
         </div>
 
-        {/* Main 2-column Workspace */}
         <div className="admin-grid">
-          {/* LEFT: Upload / Edit Form */}
           <div className="admin-card glass-panel glass-specular">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.1rem' }}>
               <h2 className="display-font gold-text" style={{ margin: 0, fontSize: '1.15rem' }}>
-                {form.id ? 'Edit Product' : 'Upload New Product'}
+                {form.id ? 'Edit Ornament' : 'Add New Ornament'}
               </h2>
               {form.id && (
                 <button
@@ -793,13 +773,12 @@ export default function AdminPanel({
                     setPendingImage(null);
                   }}
                 >
-                  Cancel Edit
+                  Cancel
                 </button>
               )}
             </div>
 
             <form onSubmit={handleSaveProduct} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {/* Image Dropzone */}
               <div
                 className="admin-dropzone"
                 onClick={() => fileInputRef.current?.click()}
@@ -841,7 +820,7 @@ export default function AdminPanel({
                       Click or drag product photo
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                      Auto-optimized to crisp JPEG before GitHub upload
+                      Automatically optimized for fast luxury display
                     </div>
                   </div>
                 )}
@@ -961,28 +940,23 @@ export default function AdminPanel({
                 {saving
                   ? 'Saving...'
                   : form.id
-                  ? authMode === 'github'
-                    ? 'Update on GitHub'
-                    : 'Save Changes'
-                  : authMode === 'github'
-                  ? 'Upload & Commit to GitHub'
-                  : 'Add to Preview Catalog'}
+                  ? 'Save Changes'
+                  : 'Publish Ornament'}
               </button>
             </form>
           </div>
 
-          {/* RIGHT: Catalog Management Table */}
           <div className="admin-card glass-panel">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '1.15rem' }}>
               <h2 className="display-font gold-text" style={{ margin: 0, fontSize: '1.15rem' }}>
-                Live Catalog ({filteredList.length})
+                Showroom Catalogue ({filteredList.length})
               </h2>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
                 <div className="catalog-search" style={{ maxWidth: 220 }}>
                   <Search size={14} />
                   <input
                     type="search"
-                    placeholder="Filter products..."
+                    placeholder="Filter ornaments..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     style={{ padding: '0.48rem 0.85rem 0.48rem 2.2rem', fontSize: '0.8rem' }}
@@ -1003,7 +977,7 @@ export default function AdminPanel({
 
             {filteredList.length === 0 ? (
               <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                No products match your filter.
+                No ornaments match your filter.
               </div>
             ) : (
               <div className="admin-table">
@@ -1025,9 +999,7 @@ export default function AdminPanel({
                             <Star size={10} fill="currentColor" /> Featured
                           </span>
                         )}
-                        {item.signature && (
-                          <span className="pill-tag warn">Hero</span>
-                        )}
+                        {item.signature && <span className="pill-tag warn">Hero</span>}
                       </div>
                     </div>
                     <div className="admin-row-actions" style={{ display: 'flex', gap: '0.4rem' }}>
@@ -1049,7 +1021,7 @@ export default function AdminPanel({
                         type="button"
                         className="icon-circle"
                         style={{ width: 34, height: 34 }}
-                        title="Edit product"
+                        title="Edit ornament"
                         onClick={() => {
                           setPendingImage(null);
                           setForm({
@@ -1060,8 +1032,7 @@ export default function AdminPanel({
                             purity: item.purity || '',
                             weight: item.weight || '',
                             price: item.price && item.price > 0 ? String(item.price) : '',
-                            priceLabel:
-                              item.price && item.price > 0 ? '' : item.priceLabel || '',
+                            priceLabel: item.price && item.price > 0 ? '' : item.priceLabel || '',
                             description: item.description || '',
                             image: item.image || '',
                             featured: Boolean(item.featured),
@@ -1077,11 +1048,8 @@ export default function AdminPanel({
                         type="button"
                         className="icon-circle"
                         style={{ width: 34, height: 34, borderColor: 'rgba(235,118,98,0.45)', color: '#ffb4a6' }}
-                        title="Delete product"
-                        onClick={() => {
-                          setDeleteTarget(item);
-                          setDeleteImageToo(true);
-                        }}
+                        title="Delete ornament"
+                        onClick={() => setDeleteTarget(item)}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -1094,7 +1062,6 @@ export default function AdminPanel({
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
       <AnimatePresence>
         {deleteTarget && (
           <motion.div
@@ -1121,22 +1088,11 @@ export default function AdminPanel({
                 <X size={15} />
               </button>
               <h3 className="display-font gold-text" style={{ margin: '0 0 0.65rem', fontSize: '1.25rem' }}>
-                Delete Ornament?
+                Remove Ornament?
               </h3>
-              <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Are you sure you want to remove <strong>{deleteTarget.name}</strong> from your catalog?
+              <p style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                Are you sure you want to permanently remove <strong>{deleteTarget.name}</strong> from the showroom catalogue?
               </p>
-
-              {authMode === 'github' && (
-                <label style={{ ...checkStyle, marginBottom: '1.2rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={deleteImageToo}
-                    onChange={(e) => setDeleteImageToo(e.target.checked)}
-                  />
-                  Also delete its image file from GitHub <code>images/</code>
-                </label>
-              )}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
                 <button type="button" className="btn-glass" onClick={() => setDeleteTarget(null)} disabled={saving}>
@@ -1149,7 +1105,7 @@ export default function AdminPanel({
                   onClick={handleConfirmDelete}
                   disabled={saving}
                 >
-                  <Trash2 size={14} /> {saving ? 'Deleting...' : 'Confirm Delete'}
+                  <Trash2 size={14} /> {saving ? 'Removing...' : 'Confirm Remove'}
                 </button>
               </div>
             </motion.div>

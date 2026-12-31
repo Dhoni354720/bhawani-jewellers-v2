@@ -29,18 +29,6 @@ export const CATEGORIES = [
   { id: 'Anklets', label: 'Anklets', image: 'images/anklet-black-bead-silver.jpg' },
 ];
 
-export const DEFAULT_GITHUB_CONFIG = {
-  owner: import.meta.env.VITE_GITHUB_OWNER || '',
-  repo: import.meta.env.VITE_GITHUB_REPO || '',
-  branch: import.meta.env.VITE_GITHUB_BRANCH || 'main',
-  // Set to "public/products.json" for Vite source repos (triggers rebuild on push),
-  // or "products.json" for static root / gh-pages repos.
-  productsPath: import.meta.env.VITE_GITHUB_PRODUCTS_PATH || 'public/products.json',
-  imagesDir: import.meta.env.VITE_GITHUB_IMAGES_DIR || 'public/images',
-  // Path prefix stored inside products.json (relative to web root)
-  publicImagePrefix: 'images',
-};
-
 export function getWhatsAppLink(message) {
   return `https://wa.me/${STORE_INFO.whatsappNumber}?text=${encodeURIComponent(message)}`;
 }

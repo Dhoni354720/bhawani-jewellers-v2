@@ -27,6 +27,7 @@
 
 html {
   scroll-behavior: smooth;
+  color-scheme: dark;
   background: var(--bg-obsidian);
   color: var(--text-primary);
   font-family: var(--font-sans);
