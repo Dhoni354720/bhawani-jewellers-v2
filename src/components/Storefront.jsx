@@ -63,9 +63,24 @@ export default function Storefront({
   const heroTitleY = useTransform(heroScroll, [0, 1], [0, -40]);
 
   const heroSlides = useMemo(() => {
-    const preferred = products.filter((p) => p.signature);
-    const list = preferred.length >= 3 ? preferred.slice(0, 3) : products.slice(0, 3);
-    return list.length > 0 ? list : [];
+    const findOr = (id, fallbackImg, fallbackName) => {
+      const match = products.find((p) => p.id === id);
+      return match
+        ? { ...match, heroImg: fallbackImg }
+        : {
+            id,
+            name: fallbackName,
+            category: 'Necklaces',
+            purity: '22K',
+            image: fallbackImg,
+            heroImg: fallbackImg,
+          };
+    };
+    return [
+      findOr('bj-001', 'images/hero-seamless-temple.jpg', 'Devaki Temple Gold Necklace'),
+      findOr('bj-002', 'images/hero-seamless-earrings.jpg', 'Swarna Tassel Chandelier Earrings'),
+      findOr('bj-008', 'images/hero-seamless-mala.jpg', 'Nitya Gold Beaded Mala'),
+    ];
   }, [products]);
 
   useEffect(() => {
@@ -147,129 +162,135 @@ export default function Storefront({
         onGoHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       />
 
-      {/* HAUTE-JEWELRY EDITORIAL HERO */}
-      <section className="hero-editorial" ref={heroRef}>
-        <div className="hero-aura-editorial" aria-hidden="true" />
-        <div className="container">
-          <div className="hero-split">
-            {/* Left Editorial Column */}
+      {/* FULL-BLEED OBSIDIAN HERO (REFERENCE LAYOUT) */}
+      <section className="hero-ref" ref={heroRef}>
+        <div className="hero-ref-glow" aria-hidden="true" />
+
+        {/* Subtle Left Edge Editorial Marks */}
+        <div className="hero-edge-marks" aria-hidden="true">
+          <span>+</span>
+          <ChevronRight size={14} style={{ transform: 'rotate(180deg)' }} />
+        </div>
+
+        {/* Colossal Frameless Floating Jewellery Layer */}
+        {currentHero && (
+          <div className="hero-ref-stage-outer">
             <motion.div
-              className="hero-editorial-copy"
-              initial={{ opacity: 1, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+              className="hero-ref-stage"
+              style={{ y: heroParallax }}
+              onClick={() => {
+                const found = products.find((p) => p.id === currentHero.id);
+                if (found) setSelectedProduct(found);
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Inspect ${currentHero.name}`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  const found = products.find((p) => p.id === currentHero.id);
+                  if (found) setSelectedProduct(found);
+                }
+              }}
             >
-              <div className="hero-eyebrow">
-                <span className="hero-eyebrow-line" />
-                <span>Thakurli · Established {STORE_INFO.since}</span>
-              </div>
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={currentHero.heroImg}
+                  src={`./${currentHero.heroImg}`}
+                  alt={currentHero.name}
+                  className="hero-ref-image"
+                  initial={{ opacity: 0.12, scale: 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0.12, scale: 0.98 }}
+                  transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </AnimatePresence>
+            </motion.div>
+          </div>
+        )}
 
-              <motion.h1
-                className="hero-editorial-title gold-text"
-                style={{ y: heroTitleY }}
-              >
-                <span className="hero-line">Timeless Gold,</span>
-                <span className="hero-line">
-                  <span className="hero-italic-accent">Sculpted</span> in Light
-                </span>
-              </motion.h1>
+        <div className="container hero-ref-content">
+          {/* Monumental Single-Line Serif Headline */}
+          <motion.h1
+            className="hero-ref-title gold-text"
+            style={{ y: heroTitleY }}
+            initial={{ opacity: 1, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+          >
+            ELEGANCE IN EVERY DETAIL
+          </motion.h1>
 
-              <p className="hero-editorial-lead">
-                Heirloom 22K BIS hallmarked gold and luminous sterling silver,
-                individually chosen for weddings, sacred moments, and everyday grace.
+          {/* Bottom Corner Anchors */}
+          <div className="hero-ref-bottom">
+            <div className="hero-ref-left">
+              <p className="hero-ref-desc">
+                Discover BIS 916 hallmarked gold artistry where luminous bridal
+                collars, heirloom haar sets, and contemporary silhouettes meet
+                refined craftsmanship.
               </p>
 
-              <div className="hero-editorial-actions">
+              <div className="hero-ref-cta-group">
                 <button
                   type="button"
                   className="btn-gold"
+                  style={{ padding: '0.88rem 1.95rem' }}
                   onClick={() => scrollToSection('collections')}
                 >
-                  Explore Collections <ArrowRight size={15} />
+                  Explore Collection
                 </button>
                 <button
                   type="button"
-                  className="hero-text-link"
-                  onClick={() => scrollToSection('bespoke')}
+                  className="icon-circle"
+                  onClick={() => scrollToSection('featured')}
+                  aria-label="Jump to featured creations"
                 >
-                  Book Private Visit
+                  <ChevronRight size={16} />
                 </button>
               </div>
 
-              {/* Minimal Slide Counter & Controls */}
-              {heroSlides.length > 1 && (
-                <div className="hero-slide-controls">
-                  <span className="hero-slide-counter">
-                    <strong>{String(heroIndex + 1).padStart(2, '0')}</strong>
-                    <span className="hero-counter-slash">/</span>
-                    <span>{String(heroSlides.length).padStart(2, '0')}</span>
-                  </span>
-                  <div className="hero-slide-track">
-                    {heroSlides.map((slide, idx) => (
-                      <button
-                        key={slide.id}
-                        type="button"
-                        className={`hero-track-seg ${idx === heroIndex ? 'active' : ''}`}
-                        onClick={() => setHeroIndex(idx)}
-                        aria-label={`View featured ornament ${idx + 1}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </motion.div>
+              <div className="hero-ref-status-pill">
+                <span className="hero-live-dot" aria-hidden="true" />
+                <span>22K BIS 916 · EST. {STORE_INFO.since}</span>
+              </div>
+            </div>
 
-            {/* Right Museum-Framed Showcase */}
-            <motion.div
-              className="hero-editorial-visual"
-              style={{ y: heroParallax }}
-              initial={{ opacity: 1, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {currentHero && (
-                <div
-                  className="hero-gallery-frame"
-                  onClick={() => setSelectedProduct(currentHero)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') setSelectedProduct(currentHero);
-                  }}
-                >
-                  <div className="hero-gallery-outer-ring" aria-hidden="true" />
-                  <div className="hero-gallery-inner">
-                    <AnimatePresence mode="wait">
-                      <motion.img
-                        key={currentHero.id}
-                        src={resolveImageSrc(currentHero.image)}
-                        alt={currentHero.name}
-                        initial={{ opacity: 0.18, scale: 1.05 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0.18, scale: 0.99 }}
-                        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                      />
-                    </AnimatePresence>
-                    <div className="hero-gallery-vignette" aria-hidden="true" />
-                  </div>
+            <div className="hero-ref-center">
+              <div className="hero-ref-bars">
+                {heroSlides.map((slide, idx) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    className={`hero-ref-bar ${idx === heroIndex ? 'active' : ''}`}
+                    onClick={() => setHeroIndex(idx)}
+                    aria-label={`View slide ${idx + 1}: ${slide.name}`}
+                  />
+                ))}
+              </div>
+            </div>
 
-                  {/* Minimalist Floating Museum Placard */}
-                  <div className="hero-placard glass-panel">
-                    <div>
-                      <span className="hero-placard-meta">
-                        {currentHero.purity || currentHero.category} · Signature Piece
-                      </span>
-                      <div className="hero-placard-name">{currentHero.name}</div>
-                    </div>
-                    <span className="hero-placard-arrow">
-                      <ChevronRight size={15} />
-                    </span>
-                  </div>
-                </div>
-              )}
-            </motion.div>
+            <div className="hero-ref-right">
+              <button
+                type="button"
+                className="hero-ref-arrivals"
+                onClick={() => scrollToSection('featured')}
+              >
+                <span>Explore New Arrivals</span>
+                <ChevronRight size={15} />
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* Floating Corner Inquire Pill */}
+        <a
+          href={getWhatsAppLink('Namaste Bhawani Jewellers! I would like to inquire about your jewellery collection.')}
+          target="_blank"
+          rel="noreferrer"
+          className="hero-inquire-fab"
+        >
+          <MessageCircle size={15} />
+          <span>Inquire</span>
+        </a>
       </section>
 
       {/* REFINED HALLMARK TRUST RIBBON */}
