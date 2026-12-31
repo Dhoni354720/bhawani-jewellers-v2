@@ -1,15 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, Menu, X, ShieldCheck } from 'lucide-react';
+import { ShoppingBag, Menu, X, Lock } from 'lucide-react';
 import { STORE_INFO } from '../config/store.js';
 
 export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmin, onGoHome }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const navItems = [
     { label: 'Collections', href: '#collections' },
+    { label: 'Signature', href: '#featured' },
     { label: 'Atelier', href: '#atelier' },
-    { label: 'Heritage', href: '#bespoke' },
+    { label: 'Bespoke', href: '#bespoke' },
   ];
 
   const handleAnchor = (href) => {
@@ -19,8 +27,9 @@ export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmi
   };
 
   return (
-    <header className="nav-wrap">
-      <div className="container nav-inner">
+    <header className={`nav-wrap ${scrolled ? 'is-scrolled' : ''}`}>
+      <div className="container nav-inner-editorial">
+        {/* Left: Refined Brand Mark */}
         <button
           type="button"
           className="nav-brand"
@@ -28,21 +37,22 @@ export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmi
           style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }}
           aria-label="Bhawani Jewellers home"
         >
-          <span className="nav-logo-ring">
-            <img src="./images/bhawani-logo.jpg" alt="Bhawani Jewellers Emblem" />
+          <span className="nav-monogram">
+            <img src="./images/bhawani-logo.jpg" alt="Bhawani Jewellers" />
           </span>
           <span>
             <span className="nav-brand-title gold-text">{STORE_INFO.brand}</span>
-            <span className="nav-brand-sub">Est. {STORE_INFO.since} · Thakurli</span>
+            <span className="nav-brand-sub">Jewellers · Est. {STORE_INFO.since}</span>
           </span>
         </button>
 
-        <nav className="nav-pill glass-panel glass-specular" aria-label="Main navigation">
+        {/* Center: Minimal Haute-Jewelry Links */}
+        <nav className="nav-center-links" aria-label="Main navigation">
           {navItems.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="nav-link"
+              className="nav-editorial-link"
               onClick={(e) => {
                 e.preventDefault();
                 handleAnchor(item.href);
@@ -51,28 +61,34 @@ export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmi
               {item.label}
             </a>
           ))}
+        </nav>
+
+        {/* Right: Discreet Actions */}
+        <div className="nav-right-actions">
           <button
             type="button"
-            className="nav-link"
+            className="nav-quiet-btn"
             onClick={onNavigateAdmin}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            title="Owner Admin Panel"
+            title="Owner Portal"
+            aria-label="Owner Portal"
           >
-            <ShieldCheck size={14} /> Admin
+            <Lock size={13} />
+            <span>Portal</span>
           </button>
           <button
             type="button"
-            className="nav-bag"
+            className="nav-bag-editorial"
             onClick={onOpenShortlist}
             aria-label={`Open shortlist (${shortlistCount} items)`}
           >
             <ShoppingBag size={16} />
             {shortlistCount > 0 && <span className="nav-bag-badge">{shortlistCount}</span>}
           </button>
-        </nav>
+        </div>
 
+        {/* Mobile Controls */}
         <div className="mobile-toggle" style={{ gap: '0.5rem', alignItems: 'center' }}>
-          <button type="button" className="nav-bag" onClick={onOpenShortlist} aria-label="Open shortlist">
+          <button type="button" className="nav-bag-editorial" onClick={onOpenShortlist} aria-label="Open shortlist">
             <ShoppingBag size={16} />
             {shortlistCount > 0 && <span className="nav-bag-badge">{shortlistCount}</span>}
           </button>
@@ -90,21 +106,21 @@ export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmi
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -12 }}
+            initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.24 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22 }}
             className="container"
             style={{ marginTop: 10 }}
           >
             <div
               className="glass-panel"
               style={{
-                borderRadius: 22,
-                padding: '1rem',
+                borderRadius: 20,
+                padding: '0.9rem',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.4rem',
+                gap: '0.25rem',
               }}
             >
               {navItems.map((item) => (
@@ -137,7 +153,7 @@ export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmi
                   gap: 6,
                 }}
               >
-                <ShieldCheck size={14} /> Owner Admin Panel
+                <Lock size={13} /> Owner Portal
               </button>
             </div>
           </motion.div>

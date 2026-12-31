@@ -147,138 +147,155 @@ export default function Storefront({
         onGoHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       />
 
-      {/* HERO SECTION */}
-      <section className="hero" ref={heroRef}>
-        <div className="hero-aura" aria-hidden="true" />
+      {/* HAUTE-JEWELRY EDITORIAL HERO */}
+      <section className="hero-editorial" ref={heroRef}>
+        <div className="hero-aura-editorial" aria-hidden="true" />
         <div className="container">
-          <motion.h1
-            className="hero-title gold-text"
-            style={{ y: heroTitleY }}
-            initial={{ opacity: 1, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          >
-            ELEGANCE IN
-            <br />
-            EVERY DETAIL
-          </motion.h1>
-
-          <div className="hero-grid">
-            {/* Left Copy */}
+          <div className="hero-split">
+            {/* Left Editorial Column */}
             <motion.div
-              className="hero-copy"
-              initial={{ opacity: 1, x: -12 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.65, delay: 0.05 }}
+              className="hero-editorial-copy"
+              initial={{ opacity: 1, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
             >
-              <p>
-                Since {STORE_INFO.since}, {STORE_INFO.fullName} has crafted BIS hallmarked gold and
-                sterling silver ornaments rooted in heritage, purity, and modern brilliance in the
-                heart of Thakurli.
+              <div className="hero-eyebrow">
+                <span className="hero-eyebrow-line" />
+                <span>Thakurli · Established {STORE_INFO.since}</span>
+              </div>
+
+              <motion.h1
+                className="hero-editorial-title gold-text"
+                style={{ y: heroTitleY }}
+              >
+                <span className="hero-line">Timeless Gold,</span>
+                <span className="hero-line">
+                  <span className="hero-italic-accent">Sculpted</span> in Light
+                </span>
+              </motion.h1>
+
+              <p className="hero-editorial-lead">
+                Heirloom 22K BIS hallmarked gold and luminous sterling silver,
+                individually chosen for weddings, sacred moments, and everyday grace.
               </p>
-              <div className="hero-cta-row">
-                <button type="button" className="btn-gold" onClick={() => scrollToSection('featured')}>
-                  Explore Now
+
+              <div className="hero-editorial-actions">
+                <button
+                  type="button"
+                  className="btn-gold"
+                  onClick={() => scrollToSection('collections')}
+                >
+                  Explore Collections <ArrowRight size={15} />
                 </button>
                 <button
                   type="button"
-                  className="icon-circle"
-                  onClick={() => scrollToSection('collections')}
-                  aria-label="Browse all collections"
+                  className="hero-text-link"
+                  onClick={() => scrollToSection('bespoke')}
                 >
-                  <ChevronRight size={18} />
+                  Book Private Visit
                 </button>
               </div>
-              <div className="hero-meta">
-                <span className="hero-chip">
-                  <Award size={12} color="#e6cb8e" /> BIS 916 Hallmarked
-                </span>
-                <span className="hero-chip">
-                  <Sparkles size={12} color="#e6cb8e" /> Gold &amp; Silver
-                </span>
-              </div>
+
+              {/* Minimal Slide Counter & Controls */}
+              {heroSlides.length > 1 && (
+                <div className="hero-slide-controls">
+                  <span className="hero-slide-counter">
+                    <strong>{String(heroIndex + 1).padStart(2, '0')}</strong>
+                    <span className="hero-counter-slash">/</span>
+                    <span>{String(heroSlides.length).padStart(2, '0')}</span>
+                  </span>
+                  <div className="hero-slide-track">
+                    {heroSlides.map((slide, idx) => (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        className={`hero-track-seg ${idx === heroIndex ? 'active' : ''}`}
+                        onClick={() => setHeroIndex(idx)}
+                        aria-label={`View featured ornament ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </motion.div>
 
-            {/* Center Arched Jewellery Showcase */}
+            {/* Right Museum-Framed Showcase */}
             <motion.div
-              className="hero-showcase"
+              className="hero-editorial-visual"
               style={{ y: heroParallax }}
-              initial={{ opacity: 1, scale: 0.96 }}
+              initial={{ opacity: 1, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.7, delay: 0.05 }}
+              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
             >
               {currentHero && (
                 <div
-                  className="hero-arch-wrap"
+                  className="hero-gallery-frame"
                   onClick={() => setSelectedProduct(currentHero)}
-                  style={{ cursor: 'pointer' }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') setSelectedProduct(currentHero);
+                  }}
                 >
-                  <div className="hero-arch">
-                    <div className="hero-arch-inner">
-                      <AnimatePresence mode="wait">
-                        <motion.img
-                          key={currentHero.id}
-                          src={resolveImageSrc(currentHero.image)}
-                          alt={currentHero.name}
-                          initial={{ opacity: 0.15, scale: 1.04 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0.15, scale: 0.99 }}
-                          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                        />
-                      </AnimatePresence>
-                    </div>
+                  <div className="hero-gallery-outer-ring" aria-hidden="true" />
+                  <div className="hero-gallery-inner">
+                    <AnimatePresence mode="wait">
+                      <motion.img
+                        key={currentHero.id}
+                        src={resolveImageSrc(currentHero.image)}
+                        alt={currentHero.name}
+                        initial={{ opacity: 0.18, scale: 1.05 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0.18, scale: 0.99 }}
+                        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                    </AnimatePresence>
+                    <div className="hero-gallery-vignette" aria-hidden="true" />
                   </div>
-                  <div className="hero-arch-caption glass-panel glass-specular">
-                    <div style={{ textAlign: 'left', paddingLeft: 6 }}>
-                      <div style={{ fontSize: '0.62rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-300)' }}>
-                        Featured Piece · {currentHero.purity || currentHero.category}
-                      </div>
-                      <div style={{ fontFamily: 'var(--font-display)', fontSize: '0.9rem', color: 'var(--gold-100)', marginTop: 2 }}>
-                        {currentHero.name}
-                      </div>
+
+                  {/* Minimalist Floating Museum Placard */}
+                  <div className="hero-placard glass-panel">
+                    <div>
+                      <span className="hero-placard-meta">
+                        {currentHero.purity || currentHero.category} · Signature Piece
+                      </span>
+                      <div className="hero-placard-name">{currentHero.name}</div>
                     </div>
-                    <span className="card-arrow-btn" style={{ width: 32, height: 32 }}>
+                    <span className="hero-placard-arrow">
                       <ChevronRight size={15} />
                     </span>
                   </div>
                 </div>
               )}
             </motion.div>
-
-            {/* Right Floating Glass Pill */}
-            <motion.div
-              className="hero-side-cta-wrap"
-              initial={{ opacity: 1, x: 12 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.65, delay: 0.1 }}
-            >
-              <button
-                type="button"
-                className="hero-side-pill glass-panel glass-specular"
-                onClick={() => scrollToSection('collections')}
-              >
-                <span>Explore New Arrivals</span>
-                <ChevronRight size={18} color="#e7cfa0" />
-              </button>
-            </motion.div>
           </div>
-
-          {/* Slide Progress Indicators */}
-          {heroSlides.length > 1 && (
-            <div className="hero-progress-bar">
-              {heroSlides.map((slide, idx) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  className={`hero-progress-dot ${idx === heroIndex ? 'active' : ''}`}
-                  onClick={() => setHeroIndex(idx)}
-                  aria-label={`View featured slide ${idx + 1}`}
-                />
-              ))}
-            </div>
-          )}
         </div>
       </section>
+
+      {/* REFINED HALLMARK TRUST RIBBON */}
+      <div className="trust-ribbon">
+        <div className="container trust-ribbon-inner">
+          <div className="trust-item">
+            <Award size={15} color="#d5b473" />
+            <span>BIS 916 Hallmarked Gold</span>
+          </div>
+          <span className="trust-divider" aria-hidden="true" />
+          <div className="trust-item">
+            <Sparkles size={15} color="#d5b473" />
+            <span>925 Certified Sterling Silver</span>
+          </div>
+          <span className="trust-divider" aria-hidden="true" />
+          <div className="trust-item">
+            <ShieldCheck size={15} color="#d5b473" />
+            <span>Transparent Weight &amp; Purity</span>
+          </div>
+          <span className="trust-divider" aria-hidden="true" />
+          <div className="trust-item">
+            <MapPin size={15} color="#d5b473" />
+            <span>Thakurli East · Since {STORE_INFO.since}</span>
+          </div>
+        </div>
+      </div>
 
       {/* SIGNATURE COLLECTION SPLIT (SOLSTICE-INSPIRED) */}
       {signaturePiece && (
