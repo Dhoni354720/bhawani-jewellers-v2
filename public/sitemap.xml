@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://bhawanijewellersthakurli.in/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://bhawanijewellersthakurli.in/images/shop-hero-poster.jpg</image:loc>
+      <image:title>Bhawani Jewellers Showroom Exterior, Thakurli East</image:title>
+      <image:caption>Front exterior view of Bhawani Jewellers (भवानी ज्वेलर्स) at Station Road, Thakurli (East), Mumbai.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://bhawanijewellersthakurli.in/images/og-bhawani-jewellers.jpg</image:loc>
+      <image:title>Bhawani Jewellers — BIS 916 Gold &amp; Silver Ornaments</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://bhawanijewellersthakurli.in/images/studio/cat-rani-haar.jpg</image:loc>
+      <image:title>22K Gold Bridal Rani Haar Sets</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://bhawanijewellersthakurli.in/images/studio/cat-mangalsutra.jpg</image:loc>
+      <image:title>Traditional 22K Gold Mangalsutras</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://bhawanijewellersthakurli.in/images/studio/cat-bangles.jpg</image:loc>
+      <image:title>Hand-Engraved 22K Gold Filigree Kadas &amp; Bangles</image:title>
+    </image:image>
+  </url>
+</urlset>

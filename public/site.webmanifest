@@ -1,0 +1,17 @@
+{
+  "name": "Bhawani Jewellers — Gold & Silver Ornaments",
+  "short_name": "Bhawani Jewellers",
+  "description": "BIS 916 hallmarked gold ornaments, silver jewellery, bespoke bridal designs & live bullion rates in Thakurli (East), Mumbai since 2012.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080706",
+  "theme_color": "#090807",
+  "icons": [
+    {
+      "src": "/images/bhawani-monogram.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

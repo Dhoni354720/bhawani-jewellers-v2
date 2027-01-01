@@ -56,6 +56,18 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const robots = document.querySelector('meta[name="robots"]');
+    if (robots) {
+      robots.setAttribute(
+        'content',
+        route === 'admin'
+          ? 'noindex, nofollow'
+          : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+      );
+    }
+  }, [route]);
+
   const navigate = (target) => {
     if (target === 'admin') {
       window.history.pushState({}, '', '/admin');

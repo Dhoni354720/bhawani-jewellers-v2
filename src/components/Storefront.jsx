@@ -1,19 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useScroll, useSpring, AnimatePresence } from 'framer-motion';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
+  Clock,
   Heart,
   Instagram,
   Mail,
   MapPin,
   MessageCircle,
+  Pause,
   Phone,
   Play,
   RefreshCw,
   Search,
   Send,
   ShieldCheck,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { STORE_INFO, formatPrice, getWhatsAppLink } from '../config/store.js';
@@ -21,41 +24,6 @@ import { resolveImageSrc } from '../lib/productsStore.js';
 import { computePerGramRates, fetchLiveBullionSpot, formatINR } from '../lib/goldRates.js';
 import Navbar from './Navbar.jsx';
 import { ProductDetailModal, ShortlistDrawer, VideoShowcaseModal } from './Modals.jsx';
-
-const HERO_SLIDES = [
-  {
-    title: 'ELEGANCE IN EVERY DETAIL',
-    copy: 'Discover BIS 916 hallmarked gold artistry where luminous bridal collars, heirloom haar sets, and contemporary silhouettes meet refined craftsmanship.',
-    cta: 'Explore Collection',
-    ctaTarget: 'showcase',
-    sideLabel: 'Explore New Arrivals',
-    sideTarget: 'collections',
-    image: './images/studio/hero-necklace.jpg',
-    alt: 'Royal 22K Gold Bridal Collar Necklace',
-  },
-  {
-    title: 'SCULPTED IN PURE GOLD',
-    copy: 'Hand-engraved broad kadas and botanical filigree bangles crafted to catch every ray of light — made for weddings, celebrations, and timeless wear.',
-    cta: 'View Bangles',
-    ctaTarget: 'showcase',
-    filter: 'Bracelets',
-    sideLabel: 'Check Live Gold Rate',
-    sideTarget: 'rates',
-    image: './images/studio/hero-bangles.jpg',
-    alt: 'Engraved 22K Gold Filigree Kadas',
-  },
-  {
-    title: 'SACRED TIMELESS GRACE',
-    copy: 'Signature twin-vati mangalsutras adorned with fine black beads, delicate gold granulation, and timeless silhouettes crafted for lifelong keepsakes.',
-    cta: 'Explore Necklaces',
-    ctaTarget: 'showcase',
-    filter: 'Necklaces',
-    sideLabel: 'Custom Order Inquiry',
-    sideTarget: 'bespoke',
-    image: './images/studio/hero-mangalsutra.jpg',
-    alt: 'Traditional 22K Gold Mangalsutra',
-  },
-];
 
 const FEATURED_CARDS = [
   {
@@ -104,12 +72,12 @@ export default function Storefront({
   onNavigateAdmin,
   onToast,
 }) {
-  const [heroIdx, setHeroIdx] = useState(0);
   const [activeFilter, setActiveFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [shortlistOpen, setShortlistOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [shopPlaying, setShopPlaying] = useState(true);
   const [newsletter, setNewsletter] = useState('');
   const [bespokeForm, setBespokeForm] = useState({
     name: '',
@@ -129,6 +97,7 @@ export default function Storefront({
   const [calcWeight, setCalcWeight] = useState('10');
 
   const catsTrackRef = useRef(null);
+  const shopVideoRef = useRef(null);
 
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 26, restDelta: 0.001 });
@@ -153,9 +122,19 @@ export default function Storefront({
 
   useEffect(() => {
     loadRates(false);
-    const id = setInterval(() => setHeroIdx((i) => (i + 1) % HERO_SLIDES.length), 6200);
-    return () => clearInterval(id);
   }, []);
+
+  const toggleShopVideo = () => {
+    const video = shopVideoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      video.play().catch(() => {});
+      setShopPlaying(true);
+    } else {
+      video.pause();
+      setShopPlaying(false);
+    }
+  };
 
   const perGram = useMemo(() => computePerGramRates(spot, includeGst), [spot, includeGst]);
   const perGramWithGst = useMemo(() => computePerGramRates(spot, true), [spot]);
@@ -215,8 +194,6 @@ export default function Storefront({
     setNewsletter('');
   };
 
-  const slide = HERO_SLIDES[heroIdx];
-
   return (
     <div className="bz-page">
       <motion.div className="scroll-progress" style={{ scaleX: smoothProgress }} />
@@ -229,107 +206,131 @@ export default function Storefront({
       />
 
       <main id="top">
-        {/* SECTION 1: CINEMATIC HERO SLIDER */}
-        <section className="bz-hero" aria-label="Featured Showcase">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={heroIdx}
-              className="bz-hero-media"
-              initial={{ opacity: 0.25, scale: 1.04 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0.2 }}
-              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <img src={slide.image} alt={slide.alt} />
-              <div className="bz-hero-vignette" />
-            </motion.div>
-          </AnimatePresence>
-
-          <div className="bz-hero-decor-left" aria-hidden="true">
-            <span className="bz-crosshair">+</span>
-            <button
-              type="button"
-              className="bz-decor-prev"
-              onClick={() => setHeroIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-              aria-label="Previous slide"
-            >
-              <ChevronLeft size={18} />
-            </button>
+        {/* SECTION 1: CINEMATIC SHOPFRONT HERO */}
+        <section className="bz-shop-hero" aria-label="Bhawani Jewellers Showroom">
+          {/* Ambient blurred showroom backdrop */}
+          <div className="bz-shop-backdrop" aria-hidden="true">
+            <img src="./images/shop-hero-poster.jpg" alt="" />
+            <div className="bz-shop-backdrop-overlay" />
           </div>
 
-          <div className="bz-hero-content container">
-            <AnimatePresence mode="wait">
-              <motion.h1
-                key={`t-${heroIdx}`}
-                className="bz-hero-title"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {slide.title}
-              </motion.h1>
-            </AnimatePresence>
-
-            <div className="bz-hero-layout">
-              <div className="bz-hero-copy-block">
-                <p className="bz-hero-copy">{slide.copy}</p>
-                <div className="bz-hero-actions">
-                  <button
-                    type="button"
-                    className="btn-gold"
-                    onClick={() =>
-                      slide.filter
-                        ? jumpFilter(slide.filter, slide.ctaTarget)
-                        : scrollTo(slide.ctaTarget)
-                    }
-                  >
-                    {slide.cta}
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-circle"
-                    onClick={() => setHeroIdx((i) => (i + 1) % HERO_SLIDES.length)}
-                    aria-label="Next slide"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                </div>
+          <div className="container bz-shop-hero-grid">
+            {/* Editorial Copy Column */}
+            <motion.div
+              className="bz-shop-hero-copy"
+              initial={{ opacity: 0, y: 22 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="bz-shop-eyebrow">
+                <Sparkles size={13} />
+                <span>Est. {STORE_INFO.since} · Thakurli (East), Mumbai</span>
               </div>
 
-              <button
-                type="button"
-                className="bz-hero-side-pill"
-                onClick={() => scrollTo(slide.sideTarget)}
-              >
-                <span>{slide.sideLabel}</span>
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
+              <h1 className="bz-shop-title">
+                <span className="bz-shop-title-main">{STORE_INFO.brand}</span>
+                <span className="bz-shop-title-sub">JEWELLERS</span>
+              </h1>
 
-          {/* Live 22K Gold Rate Pill */}
-          <button
-            type="button"
-            className="bz-hero-rate-chip"
-            onClick={() => scrollTo('rates')}
-          >
-            <span className={`bz-live-dot ${rateLive ? 'is-live' : ''}`} />
-            <span className="bz-rate-chip-label">22K Gold</span>
-            <strong>{formatINR(perGramWithGst['22k'] * 10)} / 10g</strong>
-          </button>
+              <p className="bz-shop-tagline-editorial">
+                BIS 916 Hallmarked Gold &amp; Silver Ornaments
+              </p>
 
-          {/* Bottom slide indicators */}
-          <div className="bz-hero-indicators" role="tablist" aria-label="Hero slides">
-            {HERO_SLIDES.map((s, idx) => (
-              <button
-                key={s.title}
-                type="button"
-                className={`bz-indicator ${idx === heroIdx ? 'is-active' : ''}`}
-                onClick={() => setHeroIdx(idx)}
-                aria-label={`Slide ${idx + 1}`}
-              />
-            ))}
+              <p className="bz-shop-desc">
+                Welcome to our showroom on Station Road, Thakurli (East) — trusted by families
+                since {STORE_INFO.since} for bridal necklaces, traditional mangalsutras,
+                hand-engraved bangles, and sterling silver keepsakes.
+              </p>
+
+              <div className="bz-shop-actions">
+                <button
+                  type="button"
+                  className="btn-gold"
+                  onClick={() => scrollTo('showcase')}
+                >
+                  Explore Collection
+                </button>
+                <a
+                  href={STORE_INFO.mapUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-glass"
+                >
+                  <MapPin size={15} /> Get Directions
+                </a>
+              </div>
+
+              <div className="bz-shop-meta-row">
+                <span className="bz-shop-trust-pill">
+                  <ShieldCheck size={14} /> BIS 916 Hallmark
+                </span>
+                <span className="bz-shop-trust-pill">
+                  <Clock size={14} /> 10:30 AM – 8:30 PM
+                </span>
+                <button
+                  type="button"
+                  className="bz-shop-rate-pill"
+                  onClick={() => scrollTo('rates')}
+                >
+                  <span className={`bz-live-dot ${rateLive ? 'is-live' : ''}`} />
+                  <span>22K Gold</span>
+                  <strong>{formatINR(perGramWithGst['22k'] * 10)} / 10g</strong>
+                </button>
+              </div>
+            </motion.div>
+
+            {/* Framed Animated Showroom Video Stage */}
+            <motion.div
+              className="bz-shop-stage"
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.9, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="bz-shop-halo" aria-hidden="true" />
+              <div className="bz-shop-frame">
+                <div className="bz-shop-frame-top">
+                  <span className="bz-showroom-badge">
+                    <span className="bz-showroom-dot" />
+                    Our Showroom
+                  </span>
+                </div>
+                <div className="bz-shop-frame-inner">
+                  <video
+                    ref={shopVideoRef}
+                    className={`bz-shop-video ${shopPlaying ? 'is-playing' : ''}`}
+                    src="./videos/shop-showcase.mp4"
+                    poster="./images/shop-hero-poster.jpg"
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="metadata"
+                    aria-label="Exterior video tour of Bhawani Jewellers showroom in Thakurli East"
+                  />
+                  <div className="bz-shop-frame-sheen" aria-hidden="true" />
+                  <div className="bz-shop-frame-vignette" aria-hidden="true" />
+
+                  <div className="bz-shop-frame-bottom">
+                    <div>
+                      <div className="bz-shop-devanagari">{STORE_INFO.devanagari}</div>
+                      <div className="bz-shop-location">
+                        <MapPin size={12} /> Station Road, Thakurli (East)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="bz-shop-toggle"
+                      onClick={toggleShopVideo}
+                      aria-label={shopPlaying ? 'Pause showroom video' : 'Play showroom video'}
+                    >
+                      {shopPlaying ? <Pause size={15} /> : <Play size={15} />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div className="bz-shop-corner-tl" aria-hidden="true" />
+              <div className="bz-shop-corner-br" aria-hidden="true" />
+            </motion.div>
           </div>
         </section>
 
