@@ -43,7 +43,7 @@ export default function Navbar({ shortlistCount, onOpenShortlist, onNavigateAdmi
           />
           <div className="bz-brand-text">
             <span className="bz-brand-name">{STORE_INFO.brand}</span>
-            <span className="bz-brand-sub">FINE JEWELLERY</span>
+            <span className="bz-brand-sub">JEWELLERS</span>
           </div>
         </button>
 
