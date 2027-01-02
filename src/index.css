@@ -4142,11 +4142,6 @@ textarea {
   100% { transform: scale(1.08) translate3d(0, 0, 0); }
 }
 
-@keyframes bzShopKenBurns {
-  0% { transform: scale(1.0); }
-  100% { transform: scale(1.045); }
-}
-
 @keyframes bzGoldSheen {
   0% { transform: translateX(-130%) skewX(-18deg); opacity: 0; }
   15% { opacity: 0.28; }
@@ -4164,7 +4159,7 @@ textarea {
   min-height: 100svh;
   display: flex;
   align-items: center;
-  padding: 112px 0 60px;
+  padding: 96px 0 44px;
   overflow: hidden;
   background: #060503;
   z-index: 2;
@@ -4331,7 +4326,7 @@ textarea {
   justify-content: center;
   align-items: center;
   width: 100%;
-  max-width: 440px;
+  max-width: clamp(270px, calc((100svh - 230px) * 9 / 16), 348px);
   margin-inline: auto;
 }
 
@@ -4360,7 +4355,7 @@ textarea {
 .bz-shop-frame-inner {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 9 / 16;
   border-radius: 24px;
   overflow: hidden;
   background: #0b0907;
@@ -4369,14 +4364,9 @@ textarea {
 .bz-shop-video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center center;
   display: block;
-  transform-origin: center 42%;
-}
-
-.bz-shop-video.is-playing {
-  animation: bzShopKenBurns 14s ease-in-out infinite alternate;
 }
 
 .bz-shop-frame-sheen {
@@ -4393,10 +4383,10 @@ textarea {
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(6, 5, 3, 0.34) 0%,
-    transparent 20%,
-    transparent 64%,
-    rgba(6, 5, 3, 0.88) 100%
+    rgba(6, 5, 3, 0.22) 0%,
+    transparent 14%,
+    transparent 72%,
+    rgba(6, 5, 3, 0.84) 100%
   );
 }
 
@@ -4542,7 +4532,7 @@ textarea {
     justify-content: center;
   }
   .bz-shop-stage {
-    max-width: 360px;
+    max-width: 310px;
   }
 }
 
@@ -4642,7 +4632,7 @@ textarea {
     font-size: 0.66rem;
   }
   .bz-shop-stage {
-    max-width: min(336px, 90vw);
+    max-width: min(296px, 82vw);
     margin-top: 0.35rem;
   }
   .bz-shop-frame {
@@ -4809,7 +4799,6 @@ textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .bz-shop-backdrop img,
-  .bz-shop-video.is-playing,
   .bz-shop-frame-sheen,
   .bz-showroom-dot {
     animation: none;
