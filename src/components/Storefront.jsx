@@ -265,7 +265,7 @@ export default function Storefront({
                   <ShieldCheck size={14} /> BIS 916 Hallmark
                 </span>
                 <span className="bz-shop-trust-pill">
-                  <Clock size={14} /> 10:30 AM – 8:30 PM
+                  <Clock size={14} /> Tue–Sun: 10 AM–2 PM, 4–10 PM · Mon Closed
                 </span>
                 <button
                   type="button"
@@ -949,6 +949,7 @@ export default function Storefront({
                   <MapPin size={15} color="#d5b473" style={{ flexShrink: 0, marginTop: 3 }} />
                   <a href={STORE_INFO.mapUrl} target="_blank" rel="noreferrer">{STORE_INFO.address}</a>
                 </li>
+                <li>{STORE_INFO.hours}</li>
                 <li>{STORE_INFO.owner} · {STORE_INFO.phoneDisplay}</li>
                 <li>{STORE_INFO.email}</li>
               </ul>

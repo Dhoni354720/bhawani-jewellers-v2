@@ -14,7 +14,7 @@ export const STORE_INFO = {
   address:
     'Chandraprakash Apt, Shop No. 11, Near Avinash Niwas, Neera Nagar, Station Road, Thakurli (East) - 421 201',
   shortAddress: 'Thakurli (East), Mumbai — 421 201',
-  hours: 'Open Daily · 10:30 AM – 8:30 PM',
+  hours: 'Tue–Sun · 10 AM – 2 PM, 4 PM – 10 PM · Mon Closed',
   mapUrl:
     'https://www.google.com/maps/search/?api=1&query=Chandraprakash+Apartment+Neera+Nagar+Station+Road+Thakurli+East+421201',
 };
